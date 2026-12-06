@@ -1,0 +1,1339 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>反射隔热涂料等效热阻计算器</title>
+<!--
+  建筑外墙反射隔热涂料 · 等效热阻计算器
+  Copyright (C) 2026 刘鑫源 / 三棵树涂料股份有限公司 <xinyuan_liu@qq.com>
+
+  This program is free software: you can redistribute it and/or modify
+  it under the terms of the GNU Affero General Public License as published
+  by the Free Software Foundation, either version 3 of the License, or
+  (at your option) any later version.
+
+  This program is distributed in the hope that it will be useful,
+  but WITHOUT ANY WARRANTY; without even the implied warranty of
+  MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+  GNU Affero General Public License for more details.
+
+  You should have received a copy of the GNU Affero General Public License
+  along with this program.  If not, see <https://www.gnu.org/licenses/>.
+-->
+<style>
+  :root{
+    --bg:#f4f6f8; --card:#fff; --line:#dfe4ea; --line2:#eef1f4;
+    --txt:#1c2530; --txt2:#5b6b7c; --txt3:#8c9aa8;
+    --brand:#0f5b8f; --brand-l:#e8f1f8; --brand-d:#0a436b;
+    --ok:#1a7f4b; --ok-l:#e7f5ed; --warn:#b45309; --warn-l:#fdf3e3;
+    --bad:#b42318; --bad-l:#fdecea;
+    --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,"Courier New",monospace;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{
+    font-family:"Microsoft YaHei","PingFang SC","Hiragino Sans GB",-apple-system,sans-serif;
+    background:var(--bg); color:var(--txt); font-size:14px; line-height:1.6;
+    padding:24px 20px 60px;
+  }
+  .wrap{max-width:1180px;margin:0 auto}
+  header{margin-bottom:20px}
+  h1{font-size:21px;font-weight:600;letter-spacing:.3px}
+  h1 span{font-size:13px;font-weight:400;color:var(--txt3);margin-left:10px;letter-spacing:0}
+  .sub{font-size:12.5px;color:var(--txt2);margin-top:6px}
+
+  .grid{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;align-items:start}
+  @media(max-width:1000px){.grid{grid-template-columns:1fr}}
+
+  .card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:18px 20px}
+  .card.pad0{padding:0;overflow:hidden}
+  .card h2{
+    font-size:14px;font-weight:600;color:var(--brand-d);margin-bottom:14px;
+    display:flex;align-items:center;gap:8px;
+  }
+  .card h2 i{
+    display:inline-flex;align-items:center;justify-content:center;
+    width:20px;height:20px;border-radius:5px;background:var(--brand);
+    color:#fff;font-size:11px;font-style:normal;font-weight:700;flex:none;
+  }
+  .card h2 em{font-style:normal;font-weight:500;font-size:12px;color:#7b8b9c}
+
+  .field{display:flex;align-items:center;gap:10px;margin-bottom:11px}
+  .field label{flex:none;width:132px;font-size:13px;color:var(--txt2);text-align:right}
+  .field .ctl{flex:1;min-width:0;display:flex;align-items:center;gap:6px}
+  input,select{
+    font-family:inherit;font-size:13.5px;color:var(--txt);
+    border:1px solid var(--line);border-radius:6px;padding:7px 9px;
+    background:#fbfcfd;width:100%;transition:border-color .15s,box-shadow .15s;
+  }
+  input:focus,select:focus{outline:none;border-color:var(--brand);box-shadow:0 0 0 3px var(--brand-l);background:#fff}
+  input[readonly]{background:#f2f4f6;color:var(--txt2)}
+  .hint{font-size:11.5px;color:var(--txt3);margin:-4px 0 10px 142px;line-height:1.55}
+
+  /* 中涂开关 */
+  .switchrow{
+    display:flex;align-items:flex-start;gap:9px;padding:10px 12px;margin-bottom:13px;
+    background:#f7f9fb;border:1px solid var(--line);border-radius:8px;cursor:pointer;
+    transition:all .15s;user-select:none;
+  }
+  .switchrow:hover{border-color:#c3d4e2;background:#f2f7fb}
+  .switchrow.on{background:var(--brand-l);border-color:#b9d5e8}
+  .switchrow input[type=checkbox]{
+    width:16px;height:16px;flex:none;margin-top:2px;accent-color:var(--brand);cursor:pointer;
+  }
+  .switchrow .sw-txt{font-size:12.5px;color:var(--txt2);line-height:1.5}
+  .switchrow.on .sw-txt{color:var(--brand-d)}
+  .switchrow .sw-txt b{font-weight:600}
+  .switchrow .sw-txt small{display:block;font-size:11px;color:var(--txt3);margin-top:1px}
+
+  /* 构造层表格 */
+  .layers{width:100%;border-collapse:collapse;font-size:13px;table-layout:fixed}
+  .layers th{
+    background:#f7f9fb;font-weight:600;font-size:12px;color:var(--txt2);
+    padding:9px 6px;border-bottom:1px solid var(--line);text-align:center;white-space:nowrap;
+  }
+  .layers td{padding:5px 4px;border-bottom:1px solid var(--line2);text-align:center;vertical-align:middle}
+  .layers tr:last-child td{border-bottom:none}
+  .layers input,.layers select{padding:5px 6px;font-size:12.5px;border-radius:5px}
+  .layers select{text-overflow:ellipsis}
+  .layers .c-num{text-align:right;font-family:var(--mono)}
+  .layers .c-r{font-family:var(--mono);font-weight:600;color:var(--brand-d)}
+  .layers .c-d{font-family:var(--mono);color:var(--txt2)}
+  .del{
+    border:none;background:none;color:var(--txt3);cursor:pointer;font-size:15px;
+    line-height:1;padding:2px 4px;border-radius:4px
+  }
+  .del:hover{background:var(--bad-l);color:var(--bad)}
+  .addbtn{
+    margin-top:10px;border:1px dashed var(--line);background:none;border-radius:7px;
+    padding:7px 14px;font-size:12.5px;color:var(--brand);cursor:pointer;font-family:inherit;
+    transition:all .15s;width:100%
+  }
+  .addbtn:hover{border-color:var(--brand);background:var(--brand-l)}
+
+  /* 结果 */
+  .res{display:grid;grid-template-columns:repeat(4,1fr);gap:1px;background:var(--line);border-radius:9px;overflow:hidden;border:1px solid var(--line)}
+  .res .cell{background:#fff;padding:13px 10px;text-align:center;position:relative}
+  .res .k{font-size:11.5px;color:var(--txt3);margin-bottom:5px;letter-spacing:.2px;line-height:1.35}
+  .res .v{font-size:22px;font-weight:600;font-family:var(--mono);color:var(--txt);line-height:1.15}
+  .res .v small{font-size:11px;font-weight:400;color:var(--txt3);font-family:inherit;margin-left:2px}
+  .res .cell.hl{background:var(--brand-l)}
+  .res .cell.hl .v{color:var(--brand-d)}
+  .res .cell.hl2{background:#eaf6ef}
+  .res .cell.hl2 .v{color:var(--ok)}
+  .res .cell.hl3{background:#fdf3e3}
+  .res .cell.hl3 .v{color:#8a4a06}
+  .res .cell.hl4{background:#fefaf3}
+  .res .cell.hl4 .v{color:#a05c0a}
+  .res .cell.mut .v{color:var(--txt2)}
+  /* 第5-8块为涂料计入后的中间量与结果，用上边框分组 */
+  .res .cell.grp{border-top:2px solid #c9d6e2}
+  @media(max-width:900px){.res{grid-template-columns:repeat(2,1fr)}}
+
+  .steps{margin-top:16px;border-top:1px solid var(--line2);padding-top:14px}
+  .step{display:flex;gap:10px;font-size:12.5px;margin-bottom:9px;align-items:flex-start}
+  .step .n{
+    flex:none;width:18px;height:18px;border-radius:50%;background:var(--brand-l);
+    color:var(--brand);font-size:10.5px;font-weight:700;display:flex;
+    align-items:center;justify-content:center;margin-top:1px
+  }
+  .step .t{color:var(--txt2);line-height:1.55}
+  .step code{font-family:var(--mono);background:#f4f6f8;padding:1px 5px;border-radius:4px;color:var(--brand-d);font-size:12px}
+
+  .verdict{margin-top:14px;padding:12px 14px;border-radius:8px;font-size:13px;line-height:1.6;display:flex;gap:9px;align-items:flex-start}
+  .verdict .ico{flex:none;font-size:15px;line-height:1.4}
+  .verdict.ok{background:var(--ok-l);color:#0f5c36;border:1px solid #bfe3ce}
+  .verdict.warn{background:var(--warn-l);color:#8a4a06;border:1px solid #f5d9a8}
+  .verdict.bad{background:var(--bad-l);color:#8f1d14;border:1px solid #f5c6c2}
+
+  .toolbar{display:flex;gap:10px;margin-top:18px;flex-wrap:wrap}
+  button.btn{
+    font-family:inherit;font-size:13px;padding:9px 18px;border-radius:7px;cursor:pointer;
+    border:1px solid var(--line);background:#fff;color:var(--txt);transition:all .15s
+  }
+  button.btn:hover{border-color:var(--brand);color:var(--brand)}
+  button.btn.primary{background:var(--brand);border-color:var(--brand);color:#fff}
+  button.btn.primary:hover{background:var(--brand-d);border-color:var(--brand-d)}
+
+  .full{grid-column:1/-1}
+  .stdnote{font-size:11.5px;color:var(--txt3);margin-top:14px;padding-top:12px;border-top:1px dashed var(--line);line-height:1.7}
+  .stdnote b{color:var(--txt2);font-weight:600}
+
+  /* 保存条 */
+  .savebar{
+    display:flex;align-items:center;gap:14px;flex-wrap:wrap;
+    margin-bottom:14px;padding:9px 14px;
+    background:#fff;border:1px solid var(--line);border-radius:9px;
+    font-size:12.5px;
+  }
+  .switch-mini{display:flex;align-items:center;gap:7px;cursor:pointer;color:var(--txt2);user-select:none}
+  .switch-mini input{width:15px;height:15px;flex:none;accent-color:var(--brand);cursor:pointer;margin:0}
+  .switch-mini:hover{color:var(--brand)}
+  .saveinfo{color:var(--txt3);font-size:11.5px;margin-left:auto}
+  button.btn.tiny{font-size:11.5px;padding:4px 11px;border-radius:6px}
+  button.btn.ghost{border-color:transparent;color:var(--txt3)}
+  button.btn.ghost:hover{border-color:var(--line);color:var(--txt2)}
+
+  .restoreTip{
+    display:flex;align-items:center;gap:10px;flex-wrap:wrap;
+    margin-bottom:14px;padding:10px 14px;
+    background:#eaf6ef;border:1px solid #bfe3ce;border-radius:9px;
+    font-size:12.5px;color:#0f5c36;
+  }
+  .restoreTip .grow{flex:1;min-width:180px}
+
+  /* 页脚水印 */
+  .watermark{
+    margin:36px auto 0;padding-top:16px;text-align:center;
+    font-size:12.5px;line-height:1.9;letter-spacing:.4px;
+    color:rgba(28,37,48,.34);
+    user-select:none;pointer-events:none;
+  }
+  .watermark .wm-line{display:block}
+  /* 后两行保留占位但不显示 */
+  .watermark .wm-line.wm-hidden{opacity:0;visibility:hidden}
+
+  /* 报告预览 */
+  #report{
+    font-family:var(--mono);font-size:12px;line-height:1.75;white-space:pre-wrap;
+    background:#fbfcfd;border:1px solid var(--line);border-radius:8px;
+    padding:16px;max-height:460px;overflow:auto;color:#26313d;
+  }
+  .hidden{display:none}
+
+  @media print{
+    body{background:#fff;padding:0;font-size:12px}
+    .toolbar,.addbtn,.del,.stdnote,.switchrow,.savebar,.restoreTip{display:none!important}
+    .card{border:1px solid #ccc;break-inside:avoid;box-shadow:none}
+    .hidden{display:block!important}
+    .restoreTip.hidden{display:none!important}
+    .watermark{margin-top:24px;color:rgba(28,37,48,.45);opacity:1}
+    .watermark .wm-line.wm-hidden{opacity:0;visibility:hidden}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header>
+  <h1>建筑外墙反射隔热涂料 · 等效热阻计算器<span>JGJ/T 359-2015 / 地方标准查表法</span></h1>
+  <div class="sub">
+    无涂料墙体 K 值 → 涂料污染修正后太阳辐射吸收系数 ρc → 按气候区查表得等效热阻 Req → 折算 K′。
+    默认按单层涂料计算；如需中涂 + 面漆复合体系，勾选「包含反射隔热中涂」。
+  </div>
+</header>
+
+<div class="grid">
+
+  <!-- 保存状态条 -->
+  <div class="savebar full">
+    <label class="switch-mini" title="开启后：自动记住参数，下次打开恢复">
+      <input type="checkbox" id="rememberOn" checked>
+      <span>自动记住参数</span>
+    </label>
+    <button class="btn tiny" id="btnPickFile" title="选择同目录下的 para.json，之后退出即自动写入该文件">关联 para.json</button>
+    <button class="btn tiny ghost" id="btnForget" title="清除已保存内容，下次打开回到默认值">清除已保存</button>
+    <span class="saveinfo" id="saveInfo">尚未保存</span>
+  </div>
+
+  <div class="restoreTip hidden full" id="restoreTip">
+    <span class="grow" id="restoreText">已恢复上次保存的参数</span>
+    <button class="btn tiny" id="btnDropRestore">放弃，改用默认值</button>
+  </div>
+
+  <!-- 上排：参数输入（三列） -->
+  <div class="card">
+    <h2><i>1</i>项目信息</h2>
+    <div class="field">
+      <label>项目名称</label>
+      <div class="ctl"><input id="projName" value="XX项目" placeholder="如：福州XX花园一期"></div>
+    </div>
+    <div class="field">
+      <label>计算标准</label>
+      <div class="ctl">
+        <select id="standard">
+          <option value="JGJ/T 359-2015">JGJ/T 359-2015 行标（查表分 K 档）</option>
+          <option value="DBJ 13-62-2019 福建">DBJ 13-62-2019 福建地标（只看 ρ′）</option>
+        </select>
+      </div>
+    </div>
+    <div class="field">
+      <label>气候区 / 分区</label>
+      <div class="ctl">
+        <select id="zone">
+          <option value="夏热冬冷">夏热冬冷地区</option>
+          <option value="夏热冬暖(北区)" selected>夏热冬暖地区（北区）</option>
+          <option value="夏热冬暖(南区)">夏热冬暖地区（南区）</option>
+        </select>
+      </div>
+    </div>
+    <div class="field">
+      <label>计算部位</label>
+      <div class="ctl">
+        <select id="element">
+          <option value="外墙">外墙（表 C.0.1）</option>
+          <option value="屋面">屋面（表 C.0.2）</option>
+        </select>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2><i>2</i>涂料反射性能</h2>
+
+    <label class="switchrow" id="midSwitchWrap">
+      <input type="checkbox" id="useMid">
+      <span class="sw-txt">
+        <b>包含反射隔热中涂</b>
+        <small>不勾选＝单层面漆；勾选后按中涂+面漆合成整体反射比</small>
+      </span>
+    </label>
+
+    <div class="field">
+      <label id="lblTsrFace">太阳光反射比 TSR</label>
+      <div class="ctl"><input id="tsrFace" type="number" step="0.001" min="0" max="1" value="0.86"></div>
+    </div>
+
+    <div id="midFields" class="hidden">
+      <div class="field">
+        <label>中涂 TSR</label>
+        <div class="ctl"><input id="tsrMid" type="number" step="0.001" min="0" max="1" value="0.74"></div>
+      </div>
+      <div class="field">
+        <label>面漆透射比 τ</label>
+        <div class="ctl"><input id="tau" type="number" step="0.05" min="0" max="1" value="0.5"></div>
+      </div>
+    </div>
+
+    <div class="field">
+      <label>污染变化率</label>
+      <div class="ctl">
+        <input id="degrade" type="number" step="0.1" min="0" value="13">
+        <select id="degradeUnit" style="width:104px;flex:none">
+          <option value="relative">% 相对</option>
+          <option value="absolute">绝对下降值</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="hint" id="tsrHint">
+      填检测报告里该产品的太阳光反射比。污染后变化率一般取报告中的「污染后太阳光反射比变化率」，选「% 相对」填 13 这类数值。
+    </div>
+  </div>
+
+  <div class="card">
+    <h2><i>3</i>需要替代的原设计保温层<em>（选填）</em></h2>
+    <div class="field">
+      <label>原设计热阻 R</label>
+      <div class="ctl"><input id="designR" type="number" step="0.001" min="0" placeholder="如 0.286"></div>
+    </div>
+    <div class="field">
+      <label>或设计 K 限值</label>
+      <div class="ctl"><input id="designK" type="number" step="0.01" min="0" placeholder="如 1.50"></div>
+    </div>
+    <div class="field">
+      <label>保温材料</label>
+      <div class="ctl"><select id="insMat"></select></div>
+    </div>
+    <div class="field">
+      <label>λ / α</label>
+      <div class="ctl">
+        <input id="insLam" type="number" step="0.001" min="0" value="0.072">
+        <input id="insAlpha" type="number" step="0.01" min="0" value="1.25" style="width:76px;flex:none">
+      </div>
+    </div>
+    <div class="hint" style="margin-left:0;margin-bottom:0">
+      从项目节能设计报告书抄。填「原设计热阻」判断能否完全替代保温层；填「设计 K 限值」则比对折算后的 K′。
+    </div>
+  </div>
+
+  <!-- 墙体构造：全宽 -->
+  <div class="card pad0 full">
+    <h2 style="padding:18px 20px 14px;margin:0">
+      <i>4</i>墙体构造（不含涂料层，由外到内）
+      <em style="margin-left:6px">选材料自动带出 λ / α，可手改；R、S、D 自动算</em>
+    </h2>
+    <div style="overflow-x:auto">
+      <table class="layers">
+        <thead>
+          <tr>
+            <th style="text-align:left;padding-left:20px">材料名称</th>
+            <th style="width:110px">厚度 δ<br><span style="font-weight:400;font-size:10px">mm</span></th>
+            <th style="width:130px">导热系数 λ<br><span style="font-weight:400;font-size:10px">W/(m·K)</span></th>
+            <th style="width:100px">修正系数 α</th>
+            <th style="width:140px">热阻 R<br><span style="font-weight:400;font-size:10px">(m²·K)/W</span></th>
+            <th style="width:110px">蓄热系数 S<br><span style="font-weight:400;font-size:10px">W/(m²·K)</span></th>
+            <th style="width:100px">热惰性 D<br><span style="font-weight:400;font-size:10px">=R·S</span></th>
+            <th style="width:44px"></th>
+          </tr>
+        </thead>
+        <tbody id="layerBody"></tbody>
+      </table>
+    </div>
+    <div style="padding:12px 20px 16px">
+      <button class="addbtn" id="addLayer">+ 添加构造层</button>
+    </div>
+  </div>
+
+  <!-- 计算结果：全宽 -->
+  <div class="card full">
+    <h2><i>5</i>计算结果</h2>
+    <div class="res" id="resBox">
+
+      <!-- 上排：墙体本体热工量 -->
+      <div class="cell mut" title="内表面换热阻，按 GB 50176 取值">
+        <div class="k">Ri 内表面换热阻</div>
+        <div class="v" id="outRi">0.11<small>m²·K/W</small></div>
+      </div>
+      <div class="cell mut" title="外表面换热阻，按 GB 50176 取值">
+        <div class="k">Re 外表面换热阻</div>
+        <div class="v" id="outRe">0.04<small>m²·K/W</small></div>
+      </div>
+      <div class="cell" title="墙体各构造层热阻之和（不含涂料层、不含内外表面换热阻）">
+        <div class="k">ΣR 各层热阻和<br><span style="font-size:10.5px">（不含涂料）</span></div>
+        <div class="v" id="outSR">—<small>m²·K/W</small></div>
+      </div>
+      <div class="cell" title="未采用反射隔热涂料时的传热系数 K = 1/(Ri+ΣR+Re)">
+        <div class="k">K 无涂料传热系数</div>
+        <div class="v" id="outK">—<small>W/m²·K</small></div>
+      </div>
+
+      <!-- 下排：涂料参数与计入涂料后的结果 -->
+      <div class="cell grp hl" title="污染修正后太阳辐射吸收系数，查表入口参数">
+        <div class="k">ρc 吸收系数</div>
+        <div class="v" id="outRho">—</div>
+      </div>
+      <div class="cell grp hl2" title="按气候区 + K 档 + ρc 档查表所得涂料层等效热阻">
+        <div class="k">Req 涂料层等效热阻</div>
+        <div class="v" id="outReq">—<small>m²·K/W</small></div>
+      </div>
+      <div class="cell grp hl4" title="ΣR + Req，即构造层热阻与涂料等效热阻之和">
+        <div class="k">ΣR 各层热阻和<br><span style="font-size:10.5px">（包含涂料层）</span></div>
+        <div class="v" id="outSRtotal">—<small>m²·K/W</small></div>
+      </div>
+      <div class="cell grp hl3" title="采用涂料后的传热系数 K = 1/(Ri+Re+ΣR+Req)">
+        <div class="k">K 传热系数<br><span style="font-size:10.5px">（包含涂料层）</span></div>
+        <div class="v" id="outKprime">—<small>W/m²·K</small></div>
+      </div>
+
+    </div>
+
+    <div class="steps" id="steps"></div>
+    <div id="verdictBox"></div>
+
+    <div class="toolbar">
+      <button class="btn primary" id="btnReport">生成计算书</button>
+      <button class="btn" id="btnPrint">打印 / 存 PDF</button>
+      <button class="btn" id="btnReset">重置</button>
+    </div>
+  </div>
+
+  <div class="card full hidden" id="reportCard">
+    <h2><i>6</i>计算书（可直接粘贴进方案）</h2>
+    <div id="report"></div>
+    <div class="toolbar">
+      <button class="btn primary" id="btnCopy">复制全文</button>
+    </div>
+  </div>
+
+</div>
+
+<div class="stdnote">
+  <b>口径说明：</b>
+  ① 墙体总热阻 R₀ = Ri + ΣR + Re，Ri=0.11、Re=0.04，故 K = 1/(0.15+ΣR)。
+  ② 不勾中涂：TSR 直接取检测报告值。勾选中涂：TSR(总) = TSR(面) + (1−TSR(面))·τ·TSR(中)，τ 默认 0.5。
+  ③ 污染修正后 ρc = 1 − γc（附录 B.0.2）；若改用吸收系数法，ρc = ρ·m，m = 11.384(ρ×100)^−0.6241（ρ&lt;0.5），ρ≥0.5 时 m=1。
+  ④ 计入方式 K′ = 1/(Ri+Re+ΣR+Req) = 1/(Req + 1/K)（规程 5.3.2）。
+  ⑤ 可替代厚度 δ = Req·λ·α。
+  <br>
+  <b>注意：</b>等效热阻与太阳辐射吸收系数不得重复计算（GB 55015 / 各地方标准均有此限制）。本工具给出的是规定性指标法下的等效热阻，仅作方案阶段估算，正式报审须由设计院按完整模型复核。
+</div>
+
+<div class="watermark">
+  <div class="wm-line">三棵树涂料股份有限公司</div>
+  <div class="wm-line wm-hidden">开发者：刘鑫源 @ 三棵树涂料股份有限公司</div>
+  <div class="wm-line wm-hidden">邮箱：xinyuan_liu@qq.com</div>
+</div>
+
+</div>
+
+<script>
+/* ================= 数据表：JGJ/T 359-2015 附录 C ================= */
+const RHO_EDGES = [0.30, 0.40, 0.50, 0.60];
+const RHO_LABELS = ['ρc≤0.30', '0.30<ρc≤0.40', '0.40<ρc≤0.50', '0.50<ρc≤0.60'];
+const RHO_COLORS = ['#1a7f4b', '#0f5b8f', '#b45309', '#b42318'];
+
+// [K下限, K上限, [ρc四档 Req]]
+const TABLE_C01 = {
+  '夏热冬冷': [
+    [1.2, 1.5, [0.19, 0.16, 0.12, 0.07]],
+    [1.0, 1.2, [0.24, 0.20, 0.15, 0.09]],
+    [0.7, 1.0, [0.28, 0.23, 0.18, 0.11]],
+    [0.0, 0.7, [0.40, 0.34, 0.25, 0.16]]
+  ],
+  '夏热冬暖(北区)': [
+    [2.0, 2.5, [0.17, 0.13, 0.07, 0.04]],
+    [1.5, 2.0, [0.21, 0.17, 0.09, 0.06]],
+    [0.7, 1.5, [0.29, 0.22, 0.12, 0.07]],
+    [0.0, 0.7, [0.61, 0.48, 0.25, 0.16]]
+  ],
+  '夏热冬暖(南区)': [
+    [2.0, 2.5, [0.27, 0.17, 0.10, 0.04]],
+    [1.5, 2.0, [0.33, 0.21, 0.13, 0.06]],
+    [0.7, 1.5, [0.44, 0.29, 0.17, 0.07]],
+    [0.0, 0.7, [0.95, 0.61, 0.36, 0.16]]
+  ]
+};
+const TABLE_C02 = {
+  '夏热冬冷': [
+    [0.8, 1.0, [0.43, 0.33, 0.25, 0.18]],
+    [0.6, 0.8, [0.54, 0.42, 0.31, 0.22]],
+    [0.4, 0.6, [0.71, 0.56, 0.42, 0.29]],
+    [0.0, 0.4, [1.07, 0.83, 0.63, 0.44]]
+  ],
+  '夏热冬暖(北区)': [
+    [0.8, 1.0, [0.67, 0.43, 0.25, 0.18]],
+    [0.6, 0.8, [0.83, 0.54, 0.31, 0.22]],
+    [0.4, 0.6, [1.11, 0.71, 0.42, 0.29]],
+    [0.0, 0.4, [1.67, 1.07, 0.63, 0.44]]
+  ],
+  '夏热冬暖(南区)': [
+    [0.8, 1.0, [1.00, 0.67, 0.43, 0.18]],
+    [0.6, 0.8, [1.25, 0.83, 0.54, 0.22]],
+    [0.4, 0.6, [1.67, 1.11, 0.71, 0.29]],
+    [0.0, 0.4, [2.50, 1.67, 1.07, 0.44]]
+  ]
+};
+// 福建 DBJ 13-62-2019 表4.1.14
+const FJ_TABLE = [[0.40, 0.20], [0.60, 0.15]];
+
+/* ================= 材料库 ================= */
+/* g = 分组，用于下拉框 optgroup；lam 导热系数；s 蓄热系数；a 修正系数 */
+const MATERIALS = [
+  // 结构层
+  {n:'钢筋混凝土', lam:1.740, s:17.200, a:1.00, g:'结构层'},
+  {n:'碎石/细石混凝土', lam:1.510, s:15.360, a:1.00, g:'结构层'},
+  // 砌体
+  {n:'烧结多孔砖、烧结空心砖', lam:0.580, s:7.920, a:1.00, g:'砌体'},
+  {n:'烧结普通砖砌体', lam:0.810, s:10.630, a:1.00, g:'砌体'},
+  {n:'蒸压加气混凝土砌块 B06', lam:0.190, s:3.010, a:1.25, g:'砌体'},
+  {n:'蒸压加气混凝土砌块 B07', lam:0.220, s:3.590, a:1.25, g:'砌体'},
+  // 砂浆
+  {n:'水泥砂浆', lam:0.930, s:11.370, a:1.00, g:'砂浆'},
+  {n:'石灰水泥砂浆', lam:0.870, s:10.627, a:1.00, g:'砂浆'},
+  {n:'聚合物抗裂砂浆', lam:0.930, s:11.370, a:1.00, g:'砂浆'},
+  {n:'聚合物水泥防水浆料', lam:0.930, s:11.370, a:1.00, g:'砂浆'},
+  {n:'干混砂浆', lam:0.930, s:11.370, a:1.00, g:'砂浆'},
+  // 网格布 / 增强
+  {n:'耐碱玻纤网格布', lam:0.070, s:1.340, a:1.00, g:'网格布/增强'},
+  // 保温层
+  {n:'保温抹灰石膏砂浆', lam:0.078, s:1.200, a:1.25, g:'保温层'},
+  {n:'无机保温砂浆 II 型', lam:0.072, s:1.200, a:1.25, g:'保温层'},
+  {n:'无机轻集料保温砂浆 I 型', lam:0.070, s:1.200, a:1.25, g:'保温层'},
+  {n:'膨胀玻化微珠保温砂浆', lam:0.070, s:1.200, a:1.25, g:'保温层'},
+  {n:'无机轻集料保温板 I 型', lam:0.060, s:1.200, a:1.20, g:'保温层'},
+  {n:'挤塑聚苯板 XPS', lam:0.030, s:0.340, a:1.10, g:'保温层'},
+  {n:'模塑聚苯板 EPS', lam:0.039, s:0.360, a:1.10, g:'保温层'},
+  {n:'岩棉板', lam:0.040, s:0.480, a:1.20, g:'保温层'},
+  {n:'聚氨酯硬泡', lam:0.024, s:0.360, a:1.10, g:'保温层'},
+  // 石材 / 饰面
+  {n:'石材/花岗岩', lam:3.490, s:25.490, a:1.00, g:'石材/饰面'},
+  // 其他
+  {n:'自定义', lam:0, s:0, a:1.00, g:'其他'}
+];
+
+const GROUP_ORDER = ['结构层', '砌体', '砂浆', '网格布/增强', '保温层', '石材/饰面', '其他'];
+const INS_MATERIALS = MATERIALS.filter(m => m.lam > 0 && m.n !== '自定义');
+
+/* ================= 状态 ================= */
+const RI = 0.11, RE = 0.04, RS = RI + RE;
+
+let layers = [];
+
+/* ================= 工具 ================= */
+const $ = id => document.getElementById(id);
+const fx = (v, d=3) => (v===null||v===undefined||!isFinite(v)) ? '—' : Number(v).toFixed(d);
+// 转义：查表区间文本含 "<" 号，不能直接塞进 innerHTML
+const esc = s => String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+
+function buildOptions(selectedIdx){
+  let html = '';
+  GROUP_ORDER.forEach(g=>{
+    const items = MATERIALS.map((m,i)=>({m,i})).filter(o=>o.m.g===g);
+    if(!items.length) return;
+    html += `<optgroup label="${g}">`;
+    items.forEach(({m,i})=>{
+      html += `<option value="${i}"${selectedIdx===i?' selected':''}>${m.n}</option>`;
+    });
+    html += `</optgroup>`;
+  });
+  return html;
+}
+
+function makeRow(data){
+  const tr = document.createElement('tr');
+  tr.innerHTML = `
+    <td style="padding-left:12px"><select class="mat">${buildOptions(data.matIdx)}</select></td>
+    <td><input class="c-num thk" type="number" step="1" min="0" value="${data.thk}"></td>
+    <td><input class="c-num lam" type="number" step="0.001" min="0" value="${data.lam}"></td>
+    <td><input class="c-num alp" type="number" step="0.01" min="0" value="${data.a}"></td>
+    <td class="c-r rv">—</td>
+    <td class="c-d sv">—</td>
+    <td class="c-d dv">—</td>
+    <td><button class="del" title="删除">×</button></td>`;
+  tr.querySelector('.mat').addEventListener('change', e=>{
+    const m = MATERIALS[+e.target.value];
+    if(m.n !== '自定义'){
+      tr.querySelector('.lam').value = m.lam;
+      tr.querySelector('.alp').value = m.a;
+    }
+    calc();
+  });
+  ['thk','lam','alp'].forEach(c=>tr.querySelector('.'+c).addEventListener('input', calc));
+  tr.querySelector('.del').addEventListener('click', ()=>{ tr.remove(); syncLayers(); calc(); });
+  return tr;
+}
+
+function syncLayers(){
+  layers = [...$('layerBody').children].map(tr=>({
+    name: tr.querySelector('.mat').selectedOptions[0].textContent,
+    thk: +tr.querySelector('.thk').value || 0,
+    lam: +tr.querySelector('.lam').value || 0,
+    a: +tr.querySelector('.alp').value || 1
+  }));
+}
+
+function addLayer(matIdx=0, thk=20){
+  const m = MATERIALS[matIdx];
+  const tr = makeRow({matIdx, thk, lam:m.lam, a:m.a});
+  $('layerBody').appendChild(tr);
+  return tr;
+}
+
+/* ================= 中涂开关 ================= */
+function midOn(){ return $('useMid').checked; }
+
+function toggleMid(){
+  const on = midOn();
+  $('midFields').classList.toggle('hidden', !on);
+  $('midSwitchWrap').classList.toggle('on', on);
+  $('lblTsrFace').textContent = on ? '面漆 TSR' : '太阳光反射比 TSR';
+  $('tsrHint').textContent = on
+    ? '中涂与面漆分别填检测报告值，按 TSR(总)=TSR(面)+(1−TSR(面))·τ·TSR(中) 合成整体反射比。'
+    : '填检测报告里该产品的太阳光反射比。污染后变化率一般取报告中的「污染后太阳光反射比变化率」，选「% 相对」填 13 这类数值。';
+  calc();
+}
+
+/* ================= 查表 ================= */
+function pickRhoIdx(rho){
+  for(let i=0;i<RHO_EDGES.length;i++) if(rho <= RHO_EDGES[i]+1e-12) return i;
+  return -1;
+}
+
+function lookupReq(zone, k, rho, element){
+  const idx = pickRhoIdx(rho);
+  if(idx < 0) return {req:null, kb:'', rb:'ρc>0.60（超表）', ri:idx,
+    why:'ρc 超过 0.60，表格未覆盖。请核对检测报告的 TSR 与污染变化率。'};
+  const table = element === '外墙' ? TABLE_C01 : TABLE_C02;
+  const rows = table[zone];
+  if(!rows) return {req:null, kb:'', rb:RHO_LABELS[idx], ri:idx, why:'气候区未匹配'};
+  for(const [lo, hi, vals] of rows){
+    if((lo === 0 && k <= hi + 1e-12) || (lo < k && k <= hi + 1e-12)){
+      const kb = lo === 0 ? `K≤${hi}` : `${lo}<K≤${hi}`;
+      return {req:vals[idx], kb, rb:RHO_LABELS[idx], ri:idx};
+    }
+  }
+  const maxK = rows[0][1];
+  const why = k > maxK
+    ? `K=${fx(k,2)} 超出该气候区表格上限（K≤${maxK}）。${zone==='夏热冬冷'
+        ? '夏热冬冷地区表格只覆盖 K≤1.5，本项目墙体 K 偏高，若原设计有保温层请核对是否漏算构造层；否则该标准不适用，需按地方标准或性能化方法计算。'
+        : '请核对墙体构造是否漏算，或改用其他标准。'}`
+    : `K=${fx(k,2)} 低于表格下限`;
+  return {req:null, kb:`K=${fx(k,2)} 超表`, rb:RHO_LABELS[idx], ri:idx, why};
+}
+
+function lookupReqFJ(rho){
+  for(const [edge, val] of FJ_TABLE) if(rho <= edge + 1e-12) return {req:val, rb:`ρ′≤${edge.toFixed(2)}`, kb:'—'};
+  return {req:null, rb:'ρ′>0.60（超表）', kb:'—'};
+}
+
+/* ================= 主计算 ================= */
+function calc(){
+  if(!booting) dirty = true;   // 用户操作导致的重算 → 视为有编辑
+  syncLayers();
+
+  // 墙体
+  let sumR = 0;
+  [...$('layerBody').children].forEach((tr,i)=>{
+    const l = layers[i];
+    const r = (l.lam>0 && l.a>0) ? l.thk/1000/(l.lam*l.a) : 0;
+    const m = MATERIALS[+tr.querySelector('.mat').value];
+    const d = m.s ? r*m.s : null;
+    tr.querySelector('.rv').textContent = fx(r,4);
+    tr.querySelector('.sv').textContent = m.s ? fx(m.s,3) : '—';
+    tr.querySelector('.dv').textContent = d!==null ? fx(d,3) : '—';
+    sumR += r;
+  });
+
+  const r0 = sumR + RS;
+  const K = r0 > 0 ? 1/r0 : null;
+
+  // 涂料：按是否含中涂分支
+  const useMid = midOn();
+  const tsrFace = +$('tsrFace').value || 0;
+  const tsrMid = useMid ? (+$('tsrMid').value || 0) : 0;
+  const tau = $('tau').value === '' ? 0.5 : +$('tau').value;
+  const degRaw = +$('degrade').value || 0;
+  const degMode = $('degradeUnit').value;
+
+  const tsrTotal = useMid
+    ? tsrFace + (1 - tsrFace) * tau * tsrMid
+    : tsrFace;
+
+  const tsrPoll = degMode === 'absolute'
+    ? Math.max(0, tsrTotal - degRaw)
+    : tsrTotal * (1 - degRaw/100);
+  const rho = 1 - tsrPoll;
+
+  // 查表
+  const standard = $('standard').value;
+  const zone = $('zone').value;
+  const element = $('element').value;
+  let q;
+  if(standard.startsWith('JGJ')){
+    q = K ? lookupReq(zone, K, rho, element) : {req:null, kb:'', rb:''};
+  } else {
+    q = lookupReqFJ(rho);
+  }
+
+  const req = q.req;
+  // 计入涂料层后：各层热阻和 = ΣR + Req；K′ = 1/(Ri+Re+ΣR+Req) = 1/(Req + R₀)
+  const sumRWithReq = req !== null ? sumR + req : null;
+  const kPrime = (req !== null && K) ? 1/(r0 + req) : null;
+
+  // 输出：上排
+  $('outSR').innerHTML = `${fx(sumR,3)}<small>m²·K/W</small>`;
+  $('outK').innerHTML = `${K?fx(K,2):'—'}<small>W/m²·K</small>`;
+  $('outRho').textContent = fx(rho,3);
+  $('outReq').innerHTML = req!==null ? `${fx(req,2)}<small>m²·K/W</small>` : `—`;
+
+  // 输出：下排
+  $('outRi').innerHTML = `${fx(RI,2)}<small>m²·K/W</small>`;
+  $('outRe').innerHTML = `${fx(RE,2)}<small>m²·K/W</small>`;
+  $('outSRtotal').innerHTML = sumRWithReq!==null
+    ? `${fx(sumRWithReq,3)}<small>m²·K/W</small>` : `—<small>m²·K/W</small>`;
+  $('outKprime').innerHTML = kPrime!==null
+    ? `${fx(kPrime,2)}<small>W/m²·K</small>` : `—<small>W/m²·K</small>`;
+
+  // 步骤
+  let html = '';
+  html += `<div class="step"><span class="n">1</span><span class="t">墙体总热阻 <code>R₀ = Ri + ΣR + Re = 0.11 + ${fx(sumR,4)} + 0.04 = ${fx(r0,3)}</code> m²·K/W；
+    无涂料传热系数 <code>K = 1/${fx(r0,3)} = ${K?fx(K,2):'—'}</code> W/(m²·K)</span></div>`;
+  if(useMid){
+    html += `<div class="step"><span class="n">2</span><span class="t">含中涂，整体太阳光反射比 <code>TSR = ${fx(tsrFace,3)} + (1−${fx(tsrFace,3)})×${tau}×${fx(tsrMid,3)} = ${fx(tsrTotal,4)}</code>；
+      污染后 <code>γc = ${fx(tsrPoll,4)}</code>；<code>ρc = 1−γc = ${fx(rho,4)}</code></span></div>`;
+  } else {
+    html += `<div class="step"><span class="n">2</span><span class="t">单层涂料，太阳光反射比 <code>TSR = ${fx(tsrFace,3)}</code>（检测报告值）；
+      污染后 <code>γc = ${fx(tsrPoll,4)}</code>；<code>ρc = 1−γc = ${fx(rho,4)}</code></span></div>`;
+  }
+  if(standard.startsWith('JGJ')){
+    html += `<div class="step"><span class="n">3</span><span class="t">查表 C.0.${element==='外墙'?'1':'2'}：${zone}，K=${K?fx(K,2):'—'} 落 <b>${esc(q.kb)}</b> 档，
+      ρc=${fx(rho,3)} 落 <b style="color:${RHO_COLORS[q.ri]||'#333'}">${esc(q.rb)}</b> 档 → <code>Req = ${req!==null?fx(req,2):'超表'}</code></span></div>`;
+  } else {
+    html += `<div class="step"><span class="n">3</span><span class="t">查 DBJ 13-62-2019 表 4.1.14：ρ′=ρc=${fx(rho,3)} 落 <b>${esc(q.rb)}</b> 档 → <code>当量附加热阻 = ${req!==null?fx(req,2):'超表'}</code></span></div>`;
+  }
+  if(kPrime !== null){
+    html += `<div class="step"><span class="n">4</span><span class="t">计入涂料层后各层热阻和 <code>${fx(sumR,4)} + ${fx(req,2)} = ${fx(sumRWithReq,4)}</code>；
+      传热系数 <code>K′ = 1/(0.15 + ${fx(sumRWithReq,4)}) = ${fx(kPrime,2)}</code> W/(m²·K)，
+      较无涂料降低 <b>${fx(K-kPrime,2)}</b>（${fx((K-kPrime)/K*100,1)}%）</span></div>`;
+  }
+  $('steps').innerHTML = html;
+
+  // 判定
+  const dR = parseFloat($('designR').value);
+  const dK = parseFloat($('designK').value);
+  const insLam = +$('insLam').value || 0;
+  const insA = +$('insAlpha').value || 1;
+  let vd = '';
+  if(req === null){
+    vd = `<div class="verdict bad"><span class="ico">!</span><span><b>无法查表。</b>${esc(q.why || q.rb || '')}</span></div>`;
+  } else if(!isNaN(dR) && dR > 0){
+    const gap = dR - req;
+    if(gap <= 1e-9){
+      vd = `<div class="verdict ok"><span class="ico">✓</span><span>等效热阻 <b>${fx(req,2)}</b> ≥ 原设计热阻 <b>${fx(dR,3)}</b>，
+        本涂料可<b>完全替代</b>原设计该部位保温层${insLam?`（相当于 ${fx(req*insLam*insA*1000,1)} mm ${$('insMat').selectedOptions[0].textContent} 的热阻）`:''}。</span></div>`;
+    } else {
+      const needThk = gap*insLam*insA*1000;
+      vd = `<div class="verdict warn"><span class="ico">!</span><span>等效热阻 <b>${fx(req,2)}</b> &lt; 原设计热阻 <b>${fx(dR,3)}</b>，缺口 <b>${fx(gap,3)}</b>，
+        未能完全替代。${insLam?`需再配约 <b>${fx(needThk,1)} mm</b> ${$('insMat').selectedOptions[0].textContent}（按 δ=缺口×λ×α），
+        或反算涂料可替代 ${fx(req*insLam*insA*1000,1)} mm 保温层。`:'请补充保温材料 λ 以估算补偿厚度。'}</span></div>`;
+    }
+  } else if(!isNaN(dK) && dK > 0 && kPrime !== null){
+    if(kPrime <= dK + 1e-9){
+      vd = `<div class="verdict ok"><span class="ico">✓</span><span>折算后 K′ = <b>${fx(kPrime,2)}</b> ≤ 设计限值 <b>${fx(dK,2)}</b>，满足。</span></div>`;
+    } else {
+      vd = `<div class="verdict bad"><span class="ico">!</span><span>折算后 K′ = <b>${fx(kPrime,2)}</b> &gt; 设计限值 <b>${fx(dK,2)}</b>，不满足，
+        仍差 ${fx(kPrime-dK,2)} W/(m²·K)。</span></div>`;
+    }
+  } else {
+    vd = `<div class="verdict warn"><span class="ico">i</span><span>等效热阻已算出。在上方「需要替代的原设计保温层」填入设计热阻或 K 限值，即可自动判定能否替代。</span></div>`;
+  }
+  $('verdictBox').innerHTML = vd;
+
+  window.__calcState = {sumR, r0, K, ri:RI, re:RE, useMid, tsrFace, tsrMid, tau, tsrTotal, tsrPoll, rho,
+    req, sumRWithReq, kPrime, zone, element, standard, q, layers:[...layers], dR, dK};
+}
+
+/* ================= 计算书 ================= */
+function buildReport(){
+  const s = window.__calcState;
+  if(!s) return '';
+  const L = [];
+  const proj = $('projName').value || '项目';
+  const insName = $('insMat').selectedOptions[0].textContent;
+  const insLam = +$('insLam').value || 0, insA = +$('insAlpha').value || 1;
+
+  L.push(`${proj} 建筑反射隔热涂料等效热阻计算书`);
+  L.push('='.repeat(46));
+  L.push(`计算标准：${s.standard}`);
+  L.push(`气候区：${s.zone}    部位：${s.element}`);
+  L.push(`涂料配置：${s.useMid ? '反射隔热中涂 + 面漆（复合体系）' : '单层面漆（不含中涂）'}`);
+  L.push('');
+  L.push('一、墙体（不含反射隔热涂料层）热工计算');
+  L.push('-'.repeat(46));
+  L.push('材料名称'.padEnd(22) + 'δ(mm)'.padStart(8) + 'λ'.padStart(9) + 'α'.padStart(7) + 'R'.padStart(9));
+  s.layers.forEach(l=>{
+    const r = (l.lam>0&&l.a>0) ? l.thk/1000/(l.lam*l.a) : 0;
+    L.push(l.name.padEnd(20).slice(0,22) + String(l.thk).padStart(10) + fx(l.lam,3).padStart(9) + fx(l.a,2).padStart(7) + fx(r,4).padStart(9));
+  });
+  L.push('各层之和'.padEnd(22) + String(s.layers.reduce((a,b)=>a+b.thk,0)).padStart(10) + ''.padStart(9) + ''.padStart(7) + fx(s.sumR,4).padStart(9));
+  L.push(`内表面换热阻 Ri = ${fx(s.ri,2)}；外表面换热阻 Re = ${fx(s.re,2)}`);
+  L.push(`墙体总热阻 R₀ = Ri + ΣR + Re = 0.11 + ${fx(s.sumR,4)} + 0.04 = ${fx(s.r0,3)} (m²·K)/W`);
+  L.push(`无涂料外墙传热系数 K = 1/R₀ = ${fx(s.K,2)} W/(m²·K)`);
+  L.push('');
+  L.push('二、污染修正后太阳辐射吸收系数');
+  L.push('-'.repeat(46));
+  if(s.useMid){
+    L.push(`面漆 TSR = ${fx(s.tsrFace,3)}；中涂 TSR = ${fx(s.tsrMid,3)}；面漆透射比 τ = ${s.tau}`);
+    L.push(`整体太阳光反射比 TSR = ${fx(s.tsrFace,3)} + (1−${fx(s.tsrFace,3)})×${s.tau}×${fx(s.tsrMid,3)} = ${fx(s.tsrTotal,4)}`);
+  } else {
+    L.push(`单层涂料太阳光反射比 TSR = ${fx(s.tsrFace,3)}（检测报告值）`);
+  }
+  L.push(`污染后太阳光反射比 γc = ${fx(s.tsrPoll,4)}`);
+  L.push(`污染修正后太阳辐射吸收系数 ρc = 1−γc = ${fx(s.rho,4)}`);
+  L.push('');
+  L.push('三、查表确定等效热阻');
+  L.push('-'.repeat(46));
+  if(s.standard.startsWith('JGJ')){
+    L.push(`依据 JGJ/T 359-2015 表 C.0.${s.element==='外墙'?'1':'2'}`);
+    L.push(`K = ${fx(s.K,2)} W/(m²·K)，落在 ${s.q.kb} 区间；ρc = ${fx(s.rho,3)}，落在 ${s.q.rb} 区间。`);
+  } else {
+    L.push(`依据 DBJ 13-62-2019 表 4.1.14`);
+    L.push(`污染修正后太阳辐射吸收系数 ρ′ = ${fx(s.rho,3)}，落在 ${s.q.rb} 区间。`);
+  }
+  L.push(s.req!==null ? `等效热阻 Req = ${fx(s.req,2)} (m²·K)/W` : `查表结果：${s.q.rb}`);
+  L.push('');
+  if(s.kPrime!==null){
+    L.push('四、计入等效热阻后的传热系数');
+    L.push('-'.repeat(46));
+    L.push(`各层热阻和（包含涂料层）ΣR′ = ΣR + Req = ${fx(s.sumR,4)} + ${fx(s.req,2)} = ${fx(s.sumRWithReq,4)} (m²·K)/W`);
+    L.push(`传热系数 K = 1/(Ri + Re + ΣR′) = 1/(0.15 + ${fx(s.sumRWithReq,4)}) = ${fx(s.kPrime,2)} W/(m²·K)`);
+    L.push(`（等价写法 K = 1/(Req + 1/K₀)，K₀ 为无涂料传热系数 ${fx(s.K,2)}）`);
+    L.push(`较无涂料状态降低 ${fx(s.K-s.kPrime,2)} W/(m²·K)，降幅 ${fx((s.K-s.kPrime)/s.K*100,1)}%。`);
+    L.push('');
+  }
+  if(s.req!==null && insLam>0){
+    L.push('五、等效可替代保温层厚度');
+    L.push('-'.repeat(46));
+    L.push(`δ = Req·λ·α = ${fx(s.req,2)}×${insLam}×${insA} = ${fx(s.req*insLam*insA*1000,1)} mm（${insName}）`);
+    L.push('');
+  }
+  L.push('六、结论');
+  L.push('-'.repeat(46));
+  const dR = s.dR, dK = s.dK;
+  if(s.req === null){
+    L.push('该 K 值/ρc 组合超出表格范围，无法查表，需换用其他标准或调整构造。');
+  } else if(!isNaN(dR) && dR>0){
+    const gap = dR - s.req;
+    if(gap <= 1e-9) L.push(`等效热阻 ${fx(s.req,2)} ≥ 原设计热阻 ${fx(dR,3)}，本反射隔热涂料可完全替代该部位原设计保温层。`);
+    else L.push(`等效热阻 ${fx(s.req,2)} < 原设计热阻 ${fx(dR,3)}，缺口 ${fx(gap,3)} (m²·K)/W；需再配约 ${fx(gap*insLam*insA*1000,1)} mm ${insName}。`);
+  } else if(!isNaN(dK) && dK>0 && s.kPrime!==null){
+    L.push(s.kPrime<=dK ? `折算后 K′ = ${fx(s.kPrime,2)} ≤ 设计限值 ${fx(dK,2)}，满足要求。` : `折算后 K′ = ${fx(s.kPrime,2)} > 设计限值 ${fx(dK,2)}，不满足。`);
+  } else {
+    L.push(`该墙体配用本反射隔热涂料，等效热阻 ${fx(s.req,2)} (m²·K)/W，折算传热系数 ${fx(s.kPrime,2)} W/(m²·K)。`);
+  }
+  L.push('');
+  L.push('说明：本计算为方案阶段简单估算，依据规定性指标法取等效热阻；');
+  L.push('      等效热阻与太阳辐射吸收系数不得重复计算。正式报审须由设计院按完整模型复核。');
+  return L.join('\n');
+}
+
+/* ================= 初始化 ================= */
+function initInsSelect(){
+  const sel = $('insMat');
+  sel.innerHTML = INS_MATERIALS.map((m,i)=>`<option value="${i}"${m.n.includes('无机保温砂浆 II')?' selected':''}>${m.n}</option>`).join('');
+  const sync = ()=>{
+    const m = INS_MATERIALS[+sel.value];
+    if(m){ $('insLam').value = m.lam; $('insAlpha').value = m.a; calc(); }
+  };
+  sel.addEventListener('change', sync);
+  $('insLam').addEventListener('input', calc);
+  $('insAlpha').addEventListener('input', calc);
+}
+
+function seedLayers(){
+  // 默认放一个典型构造：抗裂砂浆 + 保温砂浆 + 水泥砂浆 + 加气砌块 + 混合砂浆
+  addLayer(MATERIALS.findIndex(m=>m.n==='聚合物抗裂砂浆'), 5);
+  addLayer(MATERIALS.findIndex(m=>m.n==='无机保温砂浆 II 型'), 25);
+  addLayer(MATERIALS.findIndex(m=>m.n==='水泥砂浆'), 20);
+  addLayer(MATERIALS.findIndex(m=>m.n==='蒸压加气混凝土砌块 B07'), 200);
+  addLayer(MATERIALS.findIndex(m=>m.n==='石灰水泥砂浆'), 20);
+}
+
+/* 统一的一套默认值：重置按钮与「放弃恢复」共用 */
+function applyDefaults(){
+  $('layerBody').innerHTML = '';
+  seedLayers();
+  $('projName').value = 'XX项目';
+  $('standard').value = 'JGJ/T 359-2015';
+  $('zone').value = '夏热冬暖(北区)';
+  $('element').value = '外墙';
+  $('useMid').checked = false;
+  $('tsrFace').value = 0.86; $('tsrMid').value = 0.74; $('tau').value = 0.5;
+  $('degrade').value = 13; $('degradeUnit').value = 'relative';
+  $('designR').value = ''; $('designK').value = '';
+  $('insLam').value = 0.072; $('insAlpha').value = 1.25;
+  $('reportCard').classList.add('hidden');
+  toggleMid();
+}
+
+/* ================= 参数记忆 ================= */
+const STORE_KEY = 'rflectTherm.v1';
+const FILE_NAME = 'para.json';
+const DB_NAME = 'rflectThermDB';
+const DB_STORE = 'handle';
+const HANDLE_KEY = 'paraFile';
+const SCALAR_IDS = ['projName','standard','zone','element','tsrFace','tsrMid','tau',
+                    'degrade','degradeUnit','designR','designK','insLam','insAlpha'];
+
+function collectState(){
+  return {
+    v: 1,
+    t: Date.now(),
+    scalars: Object.fromEntries(SCALAR_IDS.map(id => [id, $(id).value])),
+    useMid: $('useMid').checked,
+    insMat: $('insMat').value,
+    layers: [...$('layerBody').children].map(tr => ({
+      mat: tr.querySelector('.mat').value,
+      thk: tr.querySelector('.thk').value,
+      lam: tr.querySelector('.lam').value,
+      alp: tr.querySelector('.alp').value
+    }))
+  };
+}
+
+/* ---------------- 文件句柄（para.json） ---------------- */
+let fileHandle = null;      // 已授权的 para.json 句柄
+let fileWritable = false;   // 句柄当前是否具备读写权限
+let suppressSave = false;   // 用户主动清除后，不再被离开事件回写
+let justCleared = false;    // 刚清除过
+let dirty = false;          // 清除后是否有新的编辑
+let booting = true;         // 初始化阶段的重算不算编辑
+
+function idb(){
+  return new Promise((res, rej) => {
+    const q = indexedDB.open(DB_NAME, 1);
+    q.onupgradeneeded = () => { if(!q.result.objectStoreNames.contains(DB_STORE)) q.result.createObjectStore(DB_STORE); };
+    q.onsuccess = () => res(q.result);
+    q.onerror = () => rej(q.error);
+  });
+}
+
+async function idbSet(key, val){
+  const db = await idb();
+  await new Promise((res, rej) => {
+    const tx = db.transaction(DB_STORE, 'readwrite');
+    tx.objectStore(DB_STORE).put(val, key);
+    tx.oncomplete = res; tx.onerror = () => rej(tx.error);
+  });
+  db.close();
+}
+
+async function idbGet(key){
+  try{
+    const db = await idb();
+    const v = await new Promise((res, rej) => {
+      const tx = db.transaction(DB_STORE, 'readonly');
+      const rq = tx.objectStore(DB_STORE).get(key);
+      rq.onsuccess = () => res(rq.result);
+      rq.onerror = () => rej(rq.error);
+    });
+    db.close();
+    return v || null;
+  }catch(e){ return null; }
+}
+
+async function idbDel(key){
+  try{
+    const db = await idb();
+    await new Promise((res, rej) => {
+      const tx = db.transaction(DB_STORE, 'readwrite');
+      tx.objectStore(DB_STORE).delete(key);
+      tx.oncomplete = res; tx.onerror = () => rej(tx.error);
+    });
+    db.close();
+  }catch(e){}
+}
+
+/* 取回上次授权的文件句柄，并核对权限是否仍有效 */
+async function loadFileHandle(){
+  const h = await idbGet(HANDLE_KEY);
+  if(!h) return null;
+  try{
+    if(typeof h.queryPermission === 'function'){
+      const p = await h.queryPermission({ mode: 'readwrite' });
+      fileWritable = (p === 'granted');
+    }else{
+      fileWritable = true;
+    }
+    return h;
+  }catch(e){ return null; }
+}
+
+/* 让用户选一次 para.json，把授权记下来 */
+async function pickParaFile(){
+  if(typeof window.showSaveFilePicker !== 'function'){
+    toastSave('当前浏览器不支持文件授权，请用「启动计算器.bat」打开');
+    return false;
+  }
+  try{
+    const h = await window.showSaveFilePicker({
+      suggestedName: FILE_NAME,
+      types: [{ description: '参数文件', accept: { 'application/json': ['.json'] } }]
+    });
+    fileHandle = h;
+    fileWritable = true;
+    await idbSet(HANDLE_KEY, h);
+    // 立刻把当前参数写进去，确保文件有内容
+    await writeParaJson(collectState());
+    updateSaveInfo();
+    toastSave('已关联 ' + h.name + '，之后退出会自动保存');
+    return true;
+  }catch(e){
+    if(e && e.name === 'AbortError') return false;
+    toastSave('关联失败：' + (e.message || e.name));
+    return false;
+  }
+}
+
+/* 优先尝试直接读写同名 para.json（需 --allow-file-access-from-files） */
+async function trySameDirPara(){
+  try{
+    const r = await fetch(FILE_NAME, { cache: 'no-store' });
+    if(!r.ok) return null;
+    const txt = await r.text();
+    return JSON.parse(txt);
+  }catch(e){ return null; }
+}
+
+/* 写入 para.json：只有拿到授权句柄才真正落盘 */
+async function writeParaJson(state){
+  if(!fileHandle) return false;
+  try{
+    if(typeof fileHandle.queryPermission === 'function'){
+      const p = await fileHandle.queryPermission({ mode: 'readwrite' });
+      if(p !== 'granted'){
+        const req = await fileHandle.requestPermission({ mode: 'readwrite' });
+        if(req !== 'granted') return false;
+      }
+    }
+    const w = await fileHandle.createWritable();
+    await w.write(JSON.stringify(state, null, 2));
+    await w.close();
+    fileWritable = true;
+    return true;
+  }catch(e){
+    fileWritable = false;
+    return false;
+  }
+}
+
+/* 离开页面时的写入队列：pagehide 里只能发起、不能等待 */
+let pendingWrite = null;
+let flushing = false;
+
+async function flushPendingWrite(){
+  if(flushing || !pendingWrite) return;
+  flushing = true;
+  const state = pendingWrite;
+  pendingWrite = null;
+  try{ await writeParaJson(state); }catch(e){}
+  flushing = false;
+  if(pendingWrite) flushPendingWrite();
+}
+
+function saveState(silent){
+  if(suppressSave) return false;
+  if(justCleared && !dirty) return false;   // 清除后未再编辑，保持默认
+  if(!$('rememberOn').checked) return false;
+
+  const state = collectState();
+  // 浏览器记忆始终写，作为基础存储
+  try{ localStorage.setItem(STORE_KEY, JSON.stringify(state)); }catch(e){}
+
+  // 有 para.json 授权则同步落盘（不阻塞界面）
+  if(fileHandle){
+    writeParaJson(state).then(ok => {
+      updateSaveInfo();
+      if(!silent && ok) toastSave('已保存到 ' + FILE_NAME);
+      if(!silent && !ok) toastSave('写入 ' + FILE_NAME + ' 失败，已存浏览器');
+    });
+  }else{
+    updateSaveInfo();
+    if(!silent) toastSave('参数已保存（浏览器记忆）');
+  }
+  return true;
+}
+
+function clearSaved(){
+  try{ localStorage.removeItem(STORE_KEY); }catch(e){}
+  justCleared = true;
+  dirty = false;
+  updateSaveInfo();
+}
+
+function fmtTime(ts){
+  const d = new Date(ts);
+  const p = n => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`;
+}
+
+function updateSaveInfo(){
+  const el = $('saveInfo');
+  if(!el) return;
+  let raw = null;
+  try{ raw = localStorage.getItem(STORE_KEY); }catch(e){}
+  const online = !(location.protocol === 'file:' || location.protocol === 'ms-appx:');
+  const where = online
+    ? '浏览器记忆（本机）'
+    : (fileHandle ? (fileWritable ? FILE_NAME : FILE_NAME + '（写入失败，已存浏览器）') : '浏览器记忆（本机）');
+  if(!raw){ el.textContent = `尚未保存 · 存储位置：${where}`; return; }
+  try{
+    const s = JSON.parse(raw);
+    el.textContent = `已保存：${fmtTime(s.t)}（${s.layers.length} 层构造）· 位置：${where}`;
+  }catch(e){ el.textContent = `尚未保存 · 存储位置：${where}`; }
+}
+
+/* 把状态套用到界面 */
+function applyState(s){
+  if(!s || !Array.isArray(s.layers)) return null;
+  SCALAR_IDS.forEach(id => {
+    if(s.scalars && s.scalars[id] !== undefined && $(id)) $(id).value = s.scalars[id];
+  });
+  $('useMid').checked = !!s.useMid;
+  if(s.insMat !== undefined) $('insMat').value = s.insMat;
+
+  $('layerBody').innerHTML = '';
+  s.layers.forEach(L => {
+    const tr = addLayer(+L.mat || 0, 20);
+    tr.querySelector('.mat').value = L.mat;
+    tr.querySelector('.thk').value = L.thk;
+    tr.querySelector('.lam').value = L.lam;
+    tr.querySelector('.alp').value = L.alp;
+  });
+  return s;
+}
+
+function restoreState(){
+  let raw = null;
+  try{ raw = localStorage.getItem(STORE_KEY); }catch(e){}
+  if(!raw) return null;
+  let s;
+  try{ s = JSON.parse(raw); }catch(e){ return null; }
+  return applyState(s);
+}
+
+let toastTimer = null;
+function toastSave(msg){
+  let box = document.getElementById('saveToast');
+  if(!box){
+    box = document.createElement('div');
+    box.id = 'saveToast';
+    box.style.cssText = 'position:fixed;left:50%;bottom:28px;transform:translateX(-50%);'
+      + 'background:rgba(15,91,143,.94);color:#fff;font-size:13px;padding:9px 18px;'
+      + 'border-radius:20px;z-index:9999;pointer-events:none;transition:opacity .3s;box-shadow:0 4px 14px rgba(0,0,0,.16)';
+    document.body.appendChild(box);
+  }
+  box.textContent = msg;
+  box.style.opacity = '1';
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { box.style.opacity = '0'; }, 1500);
+}
+
+document.addEventListener('DOMContentLoaded', async ()=>{
+  initInsSelect();
+  seedLayers();
+
+  // 先按默认值算一遍，保证任何路径下界面都有结果
+  toggleMid();
+
+  // 判断运行环境：在线（http/https）不支持本地文件读写，只用浏览器记忆
+  const isOnline = !(location.protocol === 'file:' || location.protocol === 'ms-appx:');
+  if(isOnline){
+    $('btnPickFile').classList.add('hidden');
+  }
+
+  // 1) 尝试取回上次授权的 para.json 句柄（仅本地可用）
+  if(!isOnline) fileHandle = await loadFileHandle();
+
+  // 2) 优先用 para.json 的内容；没有则用浏览器本地记忆
+  let source = null, saved = null;
+  if(fileHandle && fileWritable){
+    try{
+      const f = await fileHandle.getFile();
+      const txt = await f.text();
+      if(txt.trim()){
+        const obj = JSON.parse(txt);
+        if(obj && Array.isArray(obj.layers)){ saved = applyState(obj); source = FILE_NAME; }
+      }
+    }catch(e){ /* 文件不存在或不可读，落到本地记忆 */ }
+  }
+  if(!saved){
+    const local = restoreState();
+    if(local){ saved = local; source = '浏览器记忆'; }
+    // 本地也没有，再试试同目录 para.json（需启动参数支持）
+    if(!saved && !isOnline){
+      const same = await trySameDirPara();
+      if(same && Array.isArray(same.layers)){ saved = applyState(same); source = FILE_NAME; }
+    }
+  }
+
+  if(saved){
+    toggleMid();                                  // 恢复后再算
+    const tip = $('restoreTip');
+    tip.classList.remove('hidden');
+    $('restoreText').textContent =
+      `已恢复参数（${fmtTime(saved.t)}，${saved.layers.length} 层构造，来源：${source}）`;
+  }
+  updateSaveInfo();
+
+  ['tsrFace','tsrMid','tau','degrade','degradeUnit','standard','zone','element','designR','designK','projName']
+    .forEach(id=>{
+      const el = $(id);
+      el.addEventListener('input', calc);
+      el.addEventListener('change', calc);
+    });
+
+  $('useMid').addEventListener('change', toggleMid);
+  $('midSwitchWrap').addEventListener('click', e=>{
+    // 点击整行都能切换，但点 checkbox 自身交给原生处理，避免双触发
+    if(e.target.tagName !== 'INPUT'){ $('useMid').checked = !$('useMid').checked; toggleMid(); }
+  });
+
+  $('addLayer').addEventListener('click', ()=>{ addLayer(0,20); calc(); });
+  $('btnReport').addEventListener('click', ()=>{
+    $('reportCard').classList.remove('hidden');
+    $('report').textContent = buildReport();
+    $('reportCard').scrollIntoView({behavior:'smooth', block:'start'});
+  });
+  $('btnPrint').addEventListener('click', ()=>{
+    $('reportCard').classList.remove('hidden');
+    $('report').textContent = buildReport();
+    window.print();
+  });
+  $('btnCopy').addEventListener('click', async ()=>{
+    const txt = buildReport();
+    try{
+      await navigator.clipboard.writeText(txt);
+      $('btnCopy').textContent = '已复制 ✓';
+      setTimeout(()=>$('btnCopy').textContent='复制全文', 1600);
+    }catch(e){
+      const ta = document.createElement('textarea');
+      ta.value = txt; document.body.appendChild(ta); ta.select();
+      document.execCommand('copy'); ta.remove();
+      $('btnCopy').textContent = '已复制 ✓';
+      setTimeout(()=>$('btnCopy').textContent='复制全文', 1600);
+    }
+  });
+  $('btnReset').addEventListener('click', ()=>{ applyDefaults(); });
+
+  /* ---------- 保存相关 ---------- */
+  $('btnPickFile').addEventListener('click', async ()=>{
+    const had = !!fileHandle;
+    const ok = await pickParaFile();
+    if(ok && !had){
+      $('restoreTip').classList.add('hidden');
+    }
+    updateSaveInfo();
+  });
+
+  $('rememberOn').addEventListener('change', ()=>{
+    if($('rememberOn').checked){
+      suppressSave = false;
+      saveState();
+    }else{
+      clearSaved();
+      $('restoreTip').classList.add('hidden');
+      toastSave('已关闭记忆，下次打开为默认值');
+    }
+  });
+
+  $('btnForget').addEventListener('click', async ()=>{
+    clearSaved();
+    // 解除 para.json 关联，下次打开不会再从文件恢复
+    if(fileHandle){
+      await idbDel(HANDLE_KEY);
+      fileHandle = null;
+      fileWritable = false;
+    }
+    $('restoreTip').classList.add('hidden');
+    toastSave('已清除保存，下次打开为默认值');
+  });
+
+  $('btnDropRestore').addEventListener('click', ()=>{
+    clearSaved();
+    $('restoreTip').classList.add('hidden');
+    applyDefaults();
+  });
+
+  // 关闭页面时：只负责弹出浏览器原生确认框，不在此时保存
+  window.addEventListener('beforeunload', e=>{
+    if(!$('rememberOn').checked) return;
+    if(isOnline) return;                       // 在线模式下静默记忆，不打扰
+    // 有文件授权时不必弹窗，静默写盘即可
+    if(fileHandle && fileWritable) return;
+    e.preventDefault();
+    e.returnValue = '退出后将保存当前参数，下次打开自动恢复。';
+    return e.returnValue;
+  });
+
+  // 真正离开页面时才落盘（用户点「取消」留在页面则不会触发）
+  window.addEventListener('pagehide', ()=>{
+    if(!$('rememberOn').checked) return;
+    if(suppressSave) return;
+    if(justCleared && !dirty) return;
+    const state = collectState();
+    try{ localStorage.setItem(STORE_KEY, JSON.stringify(state)); }catch(e){}
+    // 文件写入是异步的，离开时用同步兜底：先把内容塞进待写队列
+    if(fileHandle && fileWritable){
+      pendingWrite = state;
+      flushPendingWrite();
+    }
+  });
+
+  // 切走标签页 / 切后台时的补充保存
+  document.addEventListener('visibilitychange', ()=>{
+    if(document.visibilityState === 'hidden' && $('rememberOn').checked) saveState(true);
+  });
+
+  toggleMid();   // 内含 calc()
+  booting = false;
+  window.calc = calc;
+  window.addLayer = addLayer;
+  window.toggleMid = toggleMid;
+  window.saveState = saveState;
+  window.clearSaved = clearSaved;
+});
+</script>
+</body>
+</html>

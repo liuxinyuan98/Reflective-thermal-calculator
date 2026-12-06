@@ -1,0 +1,9 @@
+# 运行期生成的参数文件，不属于仓库内容
+para.json
+
+# 系统与编辑器杂项
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/
