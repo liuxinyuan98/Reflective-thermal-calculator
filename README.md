@@ -171,7 +171,7 @@ Ri / Re 按 GB 50176 取值（0.11 / 0.04），单独列出是为了避免和图
 
 ## Skill AI 对话版
 
-同一套查表数据与计算口径，另外打包成了一个 **Agent Skill**（`reflective-thermal-expert`，v1.0.0），给不方便填表单、或想直接用一句话把需求说给 AI 的同事用。AI 会按对话流程把缺的信息（项目所在地、采用标准、气候区、部位、墙体构造、TSR 与污染数据）逐项问齐，再调内置脚本出结果与计算书，零基础也能走完。
+同一套查表数据与计算口径，另外打包成了一个 **Agent Skill**（`reflective-thermal-expert`，v1.1.0），给不方便填表单、或想直接用一句话把需求说给 AI 的同事用。AI 会按对话流程把缺的信息（项目所在地、采用标准、气候区、部位、墙体构造、TSR 与污染数据）逐项问齐，再调内置脚本出结果，并生成与网页计算器同款样式的 HTML 计算书，零基础也能走完。
 
 **仓库位置**：`skills/reflective-thermal-expert/`
 
@@ -180,9 +180,16 @@ skills/reflective-thermal-expert/
 ├── SKILL.md                                # 对话流程、追问规则、结果模板、作者与反馈方式
 ├── scripts/calculate.py                    # 计算脚本（Python 3.8+，仅标准库，JSON 输入 / JSON 输出）
 ├── references/standards.md                 # 行标与福建地标的适用边界、判定流程
+├── references/climate-zones.md             # 城市建筑热工设计区划（GB 50176-2016 附录 A）与查表映射
 ├── references/gotchas.md                   # 易错点、错误码与异常处理
 └── assets/feedback-email-template.md       # 不满意时可让 AI 起草的反馈邮件模板
 ```
+
+**v1.1.0 新增三项能力**
+
+1. **HTML 计算书**：脚本加 `--html-out <路径>` 时写出一个自包含 HTML 计算书（内联 CSS、无外链、无脚本），样式与网页计算器同源——项目与输入、构造层表、8 格结果、计算步骤、结论、提醒、计算书全文、口径说明、水印，移动端 ≤760px 自动改卡片式堆叠，可直接打印。**默认仍不写任何文件**，只有显式给 `--html-out` 才写这一个文件。
+2. **构造层缺厚度时反推**：用户给得出热阻 `r`（m²·K/W）、没给厚度时，直接把 `r` 传进该层（`r` / `R` / `thermal_resistance` 都认），脚本按 `δ = r × λ × α × 1000` 反推厚度，并在 `layers[].derived`、`warnings`（`layer_derived`）、计算书与 HTML 里标「反推」；不再追问厚度，ΣR 与 K 保持自洽。
+3. **全国城市热工设计区划**：内置 GB 50176-2016 附录 A 表 A.0.1（354 个主要城镇）+ 表 A.0.2（125 个参考城镇）+ 195 个地级市补充映射，共 674 条；只给 `city` 即可判二级区属（1A~5B）并映射查表气候区（3A/3B→夏热冬冷、4A→夏热冬暖北区、4B→夏热冬暖南区），`--lookup-city <城市>` 可单独查询。
 
 **安装与使用**
 
@@ -195,23 +202,24 @@ skills/reflective-thermal-expert/
   npx skills add liuxinyuan98/Reflective-thermal-calculator
   ```
   走的是 `vercel-labs/skills` 的通用安装器，会自动识别 `skills/` 目录；本机未实测，装不上时用上面的手动方式即可。
-- **豆包网页端**：下载 `dist/reflective-thermal-expert-doubao-1.0.0.zip` 上传（该包把 `SKILL.md` 放在压缩包根目录，符合豆包独立技能包要求）。**注意**：豆包网页/云端沙箱不能运行本地脚本，只适合验证对话追问与话术；要出数值结果，请在本地能执行 shell 的宿主（如 WorkBuddy 桌面版）里用。
+- **豆包网页端**：下载 `dist/reflective-thermal-expert-doubao-1.1.0.zip` 上传（该包把 `SKILL.md` 放在压缩包根目录，符合豆包独立技能包要求）。**注意**：豆包网页/云端沙箱不能运行本地脚本，只适合验证对话追问与话术；要出数值结果，请在本地能执行 shell 的宿主（如 WorkBuddy 桌面版）里用。
 
-**运行要求**：本机有 Python 3.8 及以上（`python3` / `py -3` / `python` 任一）；脚本只用标准库，不联网、不写文件、不装第三方包。没有任何 Python 时技能会明确告知，不会硬算。
+**运行要求**：本机有 Python 3.8 及以上（`python3` / `py -3` / `python` 任一）；脚本只用标准库，不联网、不装第三方包；默认不写任何文件，只有加 `--html-out <路径>` 时才写一个 HTML 计算书。没有任何 Python 时技能会明确告知，不会硬算。
 
 **能力与边界**
 
 - 已收录两个标准：JGJ/T 359-2015（行标，含夏热冬冷 / 夏热冬暖北区 / 夏热冬暖南区外墙与屋面表）与 DBJ 13-62-2019（福建省居住建筑，仅外墙）。
 - 项目所在省没有收录地标时，会明确说明「目前这个 Skill 里没有收录该省的地方标准」，给两条路：按行标算，或上传当地标准原文由 AI 读表（此时脚本只算 TSR、ρc、墙体 ΣR 与 K 等中间量）。
-- 严寒、寒冷地区无表，会停下说明，不硬算。
+- 严寒、寒冷地区无表，会停下说明，不硬算；按城市判定时给出具体区属（如「北京 属寒冷B区（2B，寒冷地区）」）。
+- 城市区划按 GB 50176-2016 附录 A 判定，依据分三种：表 A.0.1 直接列出、表 A.0.2 参考城镇、补充映射（表 A.0.1 未列的地级市，只作判区参考，会注明参考城镇）。
 - 用户对结果不满意时，可让 AI 按模板起草一封反馈邮件（**只出草稿，不代发**）。
 - 作者：刘鑫源 @ 三棵树涂料股份有限公司　邮箱：xinyuan_liu@qq.com
 
-**验证情况**：SKILL.md 本轮按跨宿主兼容性修订（运行时工具选择、`{baseDir}` / `${PY}` 运行约定、UTF-8 输入输出固定，避免中文 Windows 命令行报编码错）。在 WorkBuddy 桌面版 / Windows 11 / Python 3.13 实测通过：湖州基准案例 ΣR = 1.055、K = 0.83、ρc = 0.252、Req = 0.29、K′ = 0.67（降 19.399%），与网页版输出一致；`--input` / `--json` / 标准输入 / 带 BOM 四种输入方式结果一致；查表 360 组组合与旧版逐格比对零差异。官方 `skills-ref` 校验器因字段约定与 WorkBuddy 有出入（`version`、`agent_created`），未作为入库门槛；主流宿主会忽略未知字段。
+**验证情况**：v1.1.0 在 WorkBuddy 桌面版 / Windows 11 / Python 3.13 实测通过：湖州基准案例 ΣR = 1.055、K = 0.83、ρc = 0.252、Req = 0.29、K′ = 0.67（降 19.399%）与网页版输出一致；`--input` / `--json` / 标准输入 / 带 BOM 四种输入方式结果一致；查表 360 组组合与旧版逐格比对零差异。新增功能回归 30 项全通过：只给城市判区（湖州 3A→夏热冬冷、福州 4A→北区、北京 2B→报错）、`--lookup-city`、构造层按热阻反推厚度、`--html-out` 输出（行标 / 福建 / 中间量模式、HTML 转义、写文件失败报错）。城市区划数据取自 GB 50176-2016 附录 A 录入本（表 A.0.1 354 条、表 A.0.2 125 条），与第三方 366 城数据交叉核对 A.0.1 条目零冲突。官方 `skills-ref` 校验器因字段约定与 WorkBuddy 有出入（`version`、`agent_created`），未作为入库门槛；主流宿主会忽略未知字段。
 
 **发布包**：`dist/` 下两个 ZIP 与 `skills/reflective-thermal-expert/` 逐文件一致——
-- `reflective-thermal-expert-1.0.0.zip`：顶层目录 `reflective-thermal-expert/`，用于本地/通用导入
-- `reflective-thermal-expert-doubao-1.0.0.zip`：`SKILL.md` 在根目录，用于豆包独立技能上传
+- `reflective-thermal-expert-1.1.0.zip`：顶层目录 `reflective-thermal-expert/`，用于本地/通用导入
+- `reflective-thermal-expert-doubao-1.1.0.zip`：`SKILL.md` 在根目录，用于豆包独立技能上传
 
 ---
 
