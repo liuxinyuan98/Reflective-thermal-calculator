@@ -12,6 +12,7 @@
 
 - [功能](#功能)
 - [快速开始](#快速开始)
+- [Skill AI 对话版](#skill-ai-对话版)
 - [计算口径](#计算口径)
 - [参照标准](#参照标准)
 - [项目结构](#项目结构)
@@ -168,6 +169,52 @@ Ri / Re 按 GB 50176 取值（0.11 / 0.04），单独列出是为了避免和图
 
 ---
 
+## Skill AI 对话版
+
+同一套查表数据与计算口径，另外打包成了一个 **Agent Skill**（`reflective-thermal-expert`，v1.0.0），给不方便填表单、或想直接用一句话把需求说给 AI 的同事用。AI 会按对话流程把缺的信息（项目所在地、采用标准、气候区、部位、墙体构造、TSR 与污染数据）逐项问齐，再调内置脚本出结果与计算书，零基础也能走完。
+
+**仓库位置**：`skills/reflective-thermal-expert/`
+
+```
+skills/reflective-thermal-expert/
+├── SKILL.md                                # 对话流程、追问规则、结果模板、作者与反馈方式
+├── scripts/calculate.py                    # 计算脚本（Python 3.8+，仅标准库，JSON 输入 / JSON 输出）
+├── references/standards.md                 # 行标与福建地标的适用边界、判定流程
+├── references/gotchas.md                   # 易错点、错误码与异常处理
+└── assets/feedback-email-template.md       # 不满意时可让 AI 起草的反馈邮件模板
+```
+
+**安装与使用**
+
+- **手动放进技能目录（最稳）**：把整个 `skills/reflective-thermal-expert` 拷到宿主的技能目录，目录名保持 `reflective-thermal-expert` 不要改（须与 `SKILL.md` 里的 `name` 一致）。
+  - WorkBuddy：`~/.workbuddy/skills/`
+  - Codex 等读 `.agents/skills/` 的宿主：`~/.agents/skills/` 或项目下 `.agents/skills/`
+  - Claude Code：`~/.claude/skills/` 或项目下 `.claude/skills/`
+- **用 skills CLI 安装（可选，需本机有 Node.js）**：
+  ```bash
+  npx skills add liuxinyuan98/Reflective-thermal-calculator
+  ```
+  走的是 `vercel-labs/skills` 的通用安装器，会自动识别 `skills/` 目录；本机未实测，装不上时用上面的手动方式即可。
+- **豆包网页端**：下载 `dist/reflective-thermal-expert-doubao-1.0.0.zip` 上传（该包把 `SKILL.md` 放在压缩包根目录，符合豆包独立技能包要求）。**注意**：豆包网页/云端沙箱不能运行本地脚本，只适合验证对话追问与话术；要出数值结果，请在本地能执行 shell 的宿主（如 WorkBuddy 桌面版）里用。
+
+**运行要求**：本机有 Python 3.8 及以上（`python3` / `py -3` / `python` 任一）；脚本只用标准库，不联网、不写文件、不装第三方包。没有任何 Python 时技能会明确告知，不会硬算。
+
+**能力与边界**
+
+- 已收录两个标准：JGJ/T 359-2015（行标，含夏热冬冷 / 夏热冬暖北区 / 夏热冬暖南区外墙与屋面表）与 DBJ 13-62-2019（福建省居住建筑，仅外墙）。
+- 项目所在省没有收录地标时，会明确说明「目前这个 Skill 里没有收录该省的地方标准」，给两条路：按行标算，或上传当地标准原文由 AI 读表（此时脚本只算 TSR、ρc、墙体 ΣR 与 K 等中间量）。
+- 严寒、寒冷地区无表，会停下说明，不硬算。
+- 用户对结果不满意时，可让 AI 按模板起草一封反馈邮件（**只出草稿，不代发**）。
+- 作者：刘鑫源 @ 三棵树涂料股份有限公司　邮箱：xinyuan_liu@qq.com
+
+**验证情况**：SKILL.md 本轮按跨宿主兼容性修订（运行时工具选择、`{baseDir}` / `${PY}` 运行约定、UTF-8 输入输出固定，避免中文 Windows 命令行报编码错）。在 WorkBuddy 桌面版 / Windows 11 / Python 3.13 实测通过：湖州基准案例 ΣR = 1.055、K = 0.83、ρc = 0.252、Req = 0.29、K′ = 0.67（降 19.399%），与网页版输出一致；`--input` / `--json` / 标准输入 / 带 BOM 四种输入方式结果一致；查表 360 组组合与旧版逐格比对零差异。官方 `skills-ref` 校验器因字段约定与 WorkBuddy 有出入（`version`、`agent_created`），未作为入库门槛；主流宿主会忽略未知字段。
+
+**发布包**：`dist/` 下两个 ZIP 与 `skills/reflective-thermal-expert/` 逐文件一致——
+- `reflective-thermal-expert-1.0.0.zip`：顶层目录 `reflective-thermal-expert/`，用于本地/通用导入
+- `reflective-thermal-expert-doubao-1.0.0.zip`：`SKILL.md` 在根目录，用于豆包独立技能上传
+
+---
+
 ## 计算口径
 
 ```
@@ -226,12 +273,14 @@ Ri / Re 按 GB 50176 取值（0.11 / 0.04），单独列出是为了避免和图
 ```
 .
 ├── 反射隔热涂料等效热阻计算器.html   # 全部内容：样式、材料库、查表数据、计算逻辑、计算书生成
-├── LICENSE                          # AGPL-3.0 全文
+├── skills/reflective-thermal-expert/  # Agent Skill（AI 对话版）：SKILL.md + scripts/ + references/ + assets/
+├── dist/                              # Skill 发布包：通用版与豆包根目录版两个 ZIP
+├── LICENSE                            # AGPL-3.0 全文
 ├── README.md
-└── .gitignore                       # 排除运行期生成的 para.json
+└── .gitignore                         # 排除运行期生成的 para.json
 ```
 
-刻意保持单文件。原因很实际：这个工具的使用场景是「发给同事、丢进项目文件夹、手机上打开」，任何一次「少传一个 js」都会导致页面白屏，而使用者往往没有排查能力。单文件把这类失败模式从根上消掉了。
+刻意保持单文件（指网页计算器）。原因很实际：这个工具的使用场景是「发给同事、丢进项目文件夹、手机上打开」，任何一次「少传一个 js」都会导致页面白屏，而使用者往往没有排查能力。单文件把这类失败模式从根上消掉了。Skill 是独立的对话入口，与网页版共享同一份查表数据与口径，互不依赖。
 
 `para.json` 是运行期生成的参数文件，不属于仓库内容，已在 `.gitignore` 中排除。
 
